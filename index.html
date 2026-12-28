@@ -1,0 +1,1642 @@
+<!doctype html>
+<!-- 静止画＋音源 動画化 版20261229-2 -->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>静止画＋音源 動画化</title>
+    <style>
+      button, select, input:not([type="checkbox"], [type="radio"], [type="color"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #f4f6f6; --panel: #ffffff; --ink: #1c2426; --muted: #5d6b6e;
+        --line: #d5dedd; --accent: #0e7c86; --accent-ink: #ffffff;
+        --drop: #eef4f4; --danger: #b3261e; --bar-bg: #dfe8e7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10181a; --panel: #1a2427; --ink: #e8efef; --muted: #9db0b3;
+          --line: #314144; --accent: #1b9aaa; --accent-ink: #06272b;
+          --drop: #162124; --danger: #ff8a80; --bar-bg: #2a383c;
+        }
+      }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+        font-size: 15px; line-height: 1.5;
+      }
+      main { max-width: 880px; margin: 0 auto; padding: 16px 16px 32px; }
+      .topbar {
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 12px; margin-bottom: 14px; color: var(--muted); font-size: 13px;
+      }
+      .format { font-weight: 700; color: var(--ink); }
+      .files { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 560px) { .files { grid-template-columns: 1fr; } }
+      .drop {
+        display: block; background: var(--drop); border: 1.5px dashed var(--line);
+        border-radius: 10px; padding: 18px 14px; text-align: center; cursor: pointer;
+        min-height: 104px;
+      }
+      .drop.over { border-color: var(--accent); background: var(--panel); }
+      .drop .kind { font-weight: 700; font-size: 16px; }
+      .drop .hint { color: var(--muted); font-size: 13px; margin-top: 4px; word-break: break-all; }
+      .drop input { display: none; }
+      .panel {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 14px; margin-top: 12px;
+      }
+      .pending-bar {
+        display: none; align-items: center; gap: 10px; margin-top: 12px;
+        color: var(--muted); font-size: 14px;
+      }
+      .pending-bar.on { display: flex; }
+      .queue-panel { display: none; padding: 6px 10px; }
+      .queue-panel.on { display: block; }
+      .queue { list-style: none; margin: 0; padding: 0; }
+      .queue li {
+        display: flex; align-items: center; gap: 12px; padding: 8px 6px;
+        border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 6px;
+      }
+      .queue li:last-child { border-bottom: 0; }
+      .queue li.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+      .queue img.thumb {
+        width: 72px; height: 44px; object-fit: cover; background: #000;
+        border-radius: 4px; flex: none;
+      }
+      .qmain { flex: 1; min-width: 0; }
+      .qnames { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .qnames .sep { color: var(--muted); }
+      .qstatus { color: var(--muted); font-size: 13px; word-break: break-all; }
+      .qstatus.failed { color: var(--danger); }
+      .qactions { display: flex; align-items: center; gap: 8px; flex: none; }
+      .qactions a.dl {
+        display: inline-block; padding: 6px 14px; font-weight: 700; font-size: 14px;
+        text-decoration: none; border-radius: 8px;
+        background: var(--accent); color: var(--accent-ink);
+      }
+      button.small {
+        font-size: 14px; font-weight: 400; padding: 4px 12px;
+        background: transparent; color: var(--muted);
+        border: 1px solid var(--line); border-radius: 8px;
+      }
+      button.small:disabled { opacity: .45; }
+      canvas#preview {
+        display: block; margin: 0 auto; max-width: 100%; max-height: 52vh;
+        width: auto; height: auto; background: #000; border-radius: 4px;
+      }
+      audio { width: 100%; margin-top: 10px; }
+      .settings {
+        display: grid; grid-template-columns: repeat(3, 1fr);
+        gap: 12px 16px;
+      }
+      @media (max-width: 560px) { .settings { grid-template-columns: repeat(2, 1fr); } }
+      .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+      .field select, .field input[type="number"] {
+        width: 100%; padding: 6px 8px; font-size: 15px; color: var(--ink);
+        background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+      }
+      .wh { display: flex; align-items: center; gap: 6px; }
+      .wh input { min-width: 0; }
+      input[type="color"] {
+        width: 100%; height: 2.25rem; padding: 2px; cursor: pointer;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+      }
+      .actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+      button {
+        font-size: 16px; font-weight: 700; padding: 10px 24px; cursor: pointer;
+        border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+      }
+      button:disabled { opacity: .45; cursor: default; }
+      button.stop { background: var(--danger); color: #fff; }
+      button.sub {
+        background: var(--panel); color: var(--ink);
+        border: 1px solid var(--line); font-size: 15px; padding: 10px 18px;
+      }
+      .note { color: var(--muted); font-size: 13px; }
+      .progress-wrap { margin-top: 14px; display: none; }
+      .progress-wrap.on { display: block; }
+      .bar { height: 10px; background: var(--bar-bg); border-radius: 5px; overflow: hidden; }
+      .bar > div { height: 100%; width: 0%; background: var(--accent); transition: width .15s linear; }
+      .progress-text { font-variant-numeric: tabular-nums; margin-top: 6px; font-size: 14px; }
+      .error { color: var(--danger); margin-top: 10px; display: none; word-break: break-all; }
+      .error.on { display: block; }
+      .result { display: none; }
+      .result.on { display: block; }
+      video {
+        display: block; margin: 0 auto; max-width: 100%; max-height: 52vh;
+        background: #000; border-radius: 4px;
+      }
+      .result .meta { text-align: center; color: var(--muted); font-size: 13px; margin-top: 8px; word-break: break-all; }
+      .result .dl { text-align: center; margin-top: 12px; }
+      .result a.dlbtn {
+        display: inline-block; min-height: 2.25rem; padding: 10px 28px;
+        font-size: 16px; font-weight: 700; text-decoration: none;
+        border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+      }
+      fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="topbar">
+        <span>版 20261229-2</span>
+        <span class="format" id="formatLabel">形式: ―</span>
+      </div>
+
+      <div class="files">
+        <label class="drop" id="imageDrop">
+          <div class="kind">静止画</div>
+          <div class="hint">タップ / ドロップ（複数可）</div>
+          <input type="file" id="imageInput" accept="image/*" multiple />
+        </label>
+        <label class="drop" id="audioDrop">
+          <div class="kind">音源</div>
+          <div class="hint">タップ / ドロップ（複数可）</div>
+          <input type="file" id="audioInput" accept="audio/*" multiple />
+        </label>
+      </div>
+
+      <div class="pending-bar" id="pendingBar">
+        <span id="pendingText"></span>
+        <button class="small" id="pendingClearBtn">消す</button>
+      </div>
+
+      <div class="panel queue-panel" id="queuePanel">
+        <ul class="queue" id="queueList"></ul>
+      </div>
+
+      <div class="panel">
+        <canvas id="preview" width="1920" height="1080"></canvas>
+        <audio id="audioPreview" controls preload="metadata" style="display:none"></audio>
+      </div>
+
+      <fieldset id="settings">
+        <div class="panel settings">
+          <div class="field">
+            <label for="preset">出力サイズ</label>
+            <select id="preset">
+              <option value="natural" selected>画像の実寸</option>
+              <option value="1920x1080">1920×1080</option>
+              <option value="1280x720">1280×720</option>
+              <option value="1080x1080">1080×1080</option>
+              <option value="1080x1920">1080×1920</option>
+              <option value="custom">自由入力</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>幅 × 高さ</label>
+            <div class="wh">
+              <input type="number" id="outW" value="1920" min="16" max="7680" step="2" inputmode="numeric" aria-label="幅" />
+              <span>×</span>
+              <input type="number" id="outH" value="1080" min="16" max="7680" step="2" inputmode="numeric" aria-label="高さ" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="fit">収め方</label>
+            <select id="fit">
+              <option value="contain" selected>全体表示</option>
+              <option value="cover">切り抜き</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bgColor">背景色</label>
+            <input type="color" id="bgColor" value="#000000" />
+          </div>
+          <div class="field">
+            <label for="fps">fps</label>
+            <select id="fps">
+              <option value="1">1</option>
+              <option value="5">5</option>
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="24">24</option>
+              <option value="30" selected>30</option>
+              <option value="60">60</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bitrate">音質</label>
+            <select id="bitrate">
+              <option value="128000">128 kbps</option>
+              <option value="192000" selected>192 kbps</option>
+              <option value="320000">320 kbps</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button id="recordBtn" disabled>まとめて書き出す</button>
+        <button id="stopBtn" class="stop" style="display:none">停止</button>
+        <button id="zipBtn" class="sub" disabled>ZIP</button>
+        <button id="clearBtn" class="sub" disabled>全消去</button>
+        <span class="note" id="routeNote"></span>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="bar"><div id="progressBar"></div></div>
+        <div class="progress-text" id="progressText"></div>
+      </div>
+      <div class="error" id="errorBox"></div>
+
+      <div class="panel result" id="resultPanel">
+        <video id="resultVideo" controls playsinline preload="metadata"></video>
+        <div class="meta" id="resultMeta"></div>
+        <div class="dl"><a class="dlbtn" id="downloadBtn" href="#" download>ダウンロード</a></div>
+      </div>
+    </main>
+
+    <script>
+      "use strict";
+      var VERSION = "20261229-2";
+
+      var $ = function (id) { return document.getElementById(id); };
+      var canvas = $("preview"), ctx = canvas.getContext("2d");
+      var imageInput = $("imageInput"), audioInput = $("audioInput");
+      var audioPreview = $("audioPreview");
+      var preset = $("preset"), outW = $("outW"), outH = $("outH");
+      var fitSel = $("fit"), bgColor = $("bgColor"), fpsSel = $("fps"), bitrateSel = $("bitrate");
+      var recordBtn = $("recordBtn"), stopBtn = $("stopBtn"), zipBtn = $("zipBtn"), clearBtn = $("clearBtn");
+      var progressWrap = $("progressWrap"), progressBar = $("progressBar"), progressText = $("progressText");
+      var errorBox = $("errorBox");
+      var resultPanel = $("resultPanel"), resultVideo = $("resultVideo");
+      var resultMeta = $("resultMeta"), downloadBtn = $("downloadBtn");
+      var queuePanel = $("queuePanel"), queueList = $("queueList");
+      var pendingBar = $("pendingBar"), pendingText = $("pendingText");
+
+      var jobs = [];            // {id,image,audio,status,progress,blob,blobUrl,filename,label,route,error}
+      var pendingImages = [];   // {file,name,w,h,thumbUrl}
+      var pendingAudios = [];   // {file,name,duration}
+      var nextId = 1;
+      var selectedId = null, selectedBitmap = null, selectedBitmapFor = null;
+      var audioPreviewUrl = null;
+      var audioCtx = null;
+      var processing = false, abortRequested = false, stopCurrent = null;
+      var zipping = false;
+
+      /* ---------- ユーティリティ ---------- */
+      function fmtTime(sec) {
+        if (!isFinite(sec) || sec < 0) sec = 0;
+        var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ":" + (s < 10 ? "0" : "") + s;
+      }
+      function fmtSize(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / 1024 / 1024).toFixed(2) + " MB";
+      }
+      function showError(msg) {
+        errorBox.textContent = msg || "";
+        errorBox.className = "error" + (msg ? " on" : "");
+      }
+      function even(n) {
+        n = Math.round(Number(n) || 0);
+        if (n % 2 !== 0) n += 1;
+        return Math.max(16, Math.min(7680, n));
+      }
+      function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+      function abortError() {
+        var e = new Error("停止しました");
+        e.name = "AbortError";
+        return e;
+      }
+      function baseName(name) { return (name || "video").replace(/\.[^.]+$/, ""); }
+
+      /* ---------- 形式・経路判定 ---------- */
+      function pickMime() {
+        if (typeof MediaRecorder === "undefined") return null;
+        // plain "video/mp4" は環境により VP9/Opus 入りになるため最後に回す
+        // （Safari は WebM 録画不可なので、その場合は MP4 に落ちる）
+        var candidates = [
+          { mime: 'video/mp4;codecs="avc1.640028,mp4a.40.2"', ext: "mp4", label: "MP4（H.264/AAC）" },
+          { mime: 'video/mp4;codecs="avc1.42E01E,mp4a.40.2"', ext: "mp4", label: "MP4（H.264/AAC）" },
+          { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4", label: "MP4（H.264/AAC）" },
+          { mime: "video/webm;codecs=vp9,opus", ext: "webm", label: "WebM（VP9/Opus）" },
+          { mime: "video/webm;codecs=vp8,opus", ext: "webm", label: "WebM（VP8/Opus）" },
+          { mime: "video/mp4", ext: "mp4", label: "MP4" },
+          { mime: "video/webm", ext: "webm", label: "WebM" }
+        ];
+        for (var i = 0; i < candidates.length; i++) {
+          try {
+            if (MediaRecorder.isTypeSupported(candidates[i].mime)) return candidates[i];
+          } catch (e) { /* 次へ */ }
+        }
+        return null;
+      }
+      var picked = pickMime();
+      var fastSupported = null; // null=判定中 true/false
+
+      function hasWebCodecs() {
+        return typeof VideoEncoder !== "undefined" &&
+               typeof AudioEncoder !== "undefined" &&
+               typeof VideoFrame !== "undefined" &&
+               typeof AudioData !== "undefined";
+      }
+      function updateRouteLabel() {
+        if (fastSupported) {
+          $("formatLabel").textContent = "形式: MP4（高速）";
+          $("routeNote").textContent = "高速書き出し";
+        } else if (picked) {
+          $("formatLabel").textContent = "形式: " + picked.label + "（実時間）";
+          $("routeNote").textContent = "実時間かかります";
+        } else if (fastSupported === false) {
+          $("formatLabel").textContent = "形式: 非対応";
+          $("routeNote").textContent = "";
+        }
+        updateButtons();
+      }
+      function probeFast() {
+        if (!hasWebCodecs()) { fastSupported = false; updateRouteLabel(); return; }
+        var v = VideoEncoder.isConfigSupported({
+          codec: "avc1.64001f", width: 1280, height: 720,
+          bitrate: 2000000, framerate: 30, avc: { format: "avc" }
+        }).catch(function () { return { supported: false }; });
+        var a = AudioEncoder.isConfigSupported({
+          codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192000
+        }).catch(function () { return { supported: false }; });
+        Promise.all([v, a]).then(function (r) {
+          fastSupported = !!(r[0] && r[0].supported && r[1] && r[1].supported);
+          updateRouteLabel();
+        });
+      }
+
+      /* PURE-MUXER-START */
+      /* ---------- MP4 muxer（H.264 + AAC、自前） ---------- */
+      function concatBytes(parts) {
+        var len = 0, i;
+        for (i = 0; i < parts.length; i++) len += parts[i].length;
+        var out = new Uint8Array(len), off = 0;
+        for (i = 0; i < parts.length; i++) { out.set(parts[i], off); off += parts[i].length; }
+        return out;
+      }
+      function packU8() {
+        return new Uint8Array(Array.prototype.slice.call(arguments));
+      }
+      function packU16() {
+        var b = new Uint8Array(arguments.length * 2), dv = new DataView(b.buffer);
+        for (var i = 0; i < arguments.length; i++) dv.setUint16(i * 2, arguments[i]);
+        return b;
+      }
+      function packU32() {
+        var b = new Uint8Array(arguments.length * 4), dv = new DataView(b.buffer);
+        for (var i = 0; i < arguments.length; i++) dv.setUint32(i * 4, arguments[i]);
+        return b;
+      }
+      function packU64(n) {
+        return packU32(Math.floor(n / 4294967296), n >>> 0);
+      }
+      function asciiBytes(s) {
+        var b = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+        return b;
+      }
+      function box(type, payload) {
+        if (Array.isArray(payload)) payload = concatBytes(payload);
+        return concatBytes([packU32(8 + payload.length), asciiBytes(type), payload]);
+      }
+      function fullBox(type, version, flags, payload) {
+        if (Array.isArray(payload)) payload = concatBytes(payload);
+        return box(type, concatBytes([
+          packU8(version, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff),
+          payload
+        ]));
+      }
+      function descriptor(tag, payload) {
+        if (Array.isArray(payload)) payload = concatBytes(payload);
+        var len = payload.length, lenBytes = [];
+        if (len < 128) {
+          lenBytes = [len];
+        } else {
+          var tmp = [];
+          while (len > 0) { tmp.unshift(len & 0x7f); len >>= 7; }
+          for (var i = 0; i < tmp.length - 1; i++) tmp[i] |= 0x80;
+          lenBytes = tmp;
+        }
+        return concatBytes([packU8(tag), new Uint8Array(lenBytes), payload]);
+      }
+      function identityMatrix() {
+        return packU32(0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000);
+      }
+
+      // opts: {width,height,fps,videoSamples:[{data,key}],audioSamples:[{data}],
+      //        sampleRate,channels,avcC,asc,audioBitrate}
+      function muxMp4(opts) {
+        var width = opts.width, height = opts.height, fps = opts.fps;
+        var vSamples = opts.videoSamples, aSamples = opts.audioSamples;
+        var sampleRate = opts.sampleRate, channels = opts.channels;
+        var now = Math.floor(Date.now() / 1000) + 2082844800; // 1904年起点
+
+        var vTimescale = fps * 1000, vDelta = 1000;
+        var vDuration = vSamples.length * vDelta;
+        var aDuration = aSamples.length * 1024;
+        var movieDuration = Math.round(Math.max(
+          vDuration / vTimescale, aDuration / sampleRate) * 1000);
+
+        var ftyp = box("ftyp", concatBytes([
+          asciiBytes("isom"), packU32(512),
+          asciiBytes("isom"), asciiBytes("iso2"), asciiBytes("avc1"), asciiBytes("mp41")
+        ]));
+
+        var vBytes = 0, aBytes = 0, i;
+        for (i = 0; i < vSamples.length; i++) vBytes += vSamples[i].data.length;
+        for (i = 0; i < aSamples.length; i++) aBytes += aSamples[i].data.length;
+        var mdatPayload = vBytes + aBytes;
+        var mdatHeaderLen = (mdatPayload + 8 > 0xffffffff) ? 16 : 8;
+        var vChunkOffset = ftyp.length + mdatHeaderLen;
+        var aChunkOffset = vChunkOffset + vBytes;
+
+        function dinf() {
+          return box("dinf", fullBox("dref", 0, 0, [
+            packU32(1), fullBox("url ", 0, 1, new Uint8Array(0))
+          ]));
+        }
+        function stts(count, delta) {
+          return fullBox("stts", 0, 0, [packU32(1, count, delta)]);
+        }
+        function stsc(count) {
+          return fullBox("stsc", 0, 0, [packU32(1, 1, count, 1)]);
+        }
+        function stsz(samples) {
+          var sizes = new Uint8Array(samples.length * 4);
+          var dv = new DataView(sizes.buffer);
+          for (var j = 0; j < samples.length; j++) dv.setUint32(j * 4, samples[j].data.length);
+          return fullBox("stsz", 0, 0, [packU32(0, samples.length), sizes]);
+        }
+        function chunkOffsetBox(offset) {
+          if (offset > 0xffffffff) return fullBox("co64", 0, 0, [packU32(1), packU64(offset)]);
+          return fullBox("stco", 0, 0, [packU32(1, offset)]);
+        }
+        function tkhd(trackId, isAudio) {
+          return fullBox("tkhd", 0, 7, [
+            packU32(now, now, trackId, 0, movieDuration),
+            packU32(0, 0),
+            packU16(0, 0, isAudio ? 0x0100 : 0, 0),
+            identityMatrix(),
+            packU32(isAudio ? 0 : width * 65536, isAudio ? 0 : height * 65536)
+          ]);
+        }
+        function mdhd(timescale, duration) {
+          return fullBox("mdhd", 0, 0, [
+            packU32(now, now, timescale, duration),
+            packU16(0x55c4, 0) // und
+          ]);
+        }
+        function hdlr(type, name) {
+          return fullBox("hdlr", 0, 0, [
+            packU32(0), asciiBytes(type), packU32(0, 0, 0),
+            asciiBytes(name + "\0")
+          ]);
+        }
+
+        // 映像トラック
+        var avc1Entry = box("avc1", [
+          packU8(0, 0, 0, 0, 0, 0), packU16(1),
+          packU16(0, 0), packU32(0, 0, 0),
+          packU16(width, height),
+          packU32(0x00480000, 0x00480000, 0),
+          packU16(1),
+          new Uint8Array(32),
+          packU16(0x0018, 0xffff),
+          box("avcC", opts.avcC)
+        ]);
+        var keyframes = [];
+        for (i = 0; i < vSamples.length; i++) if (vSamples[i].key) keyframes.push(i + 1);
+        var stssParts = [packU32(keyframes.length)];
+        for (i = 0; i < keyframes.length; i++) stssParts.push(packU32(keyframes[i]));
+        // Bフレーム等で表示順と復号順がずれる場合の composition offset
+        var cttsBox = null, edtsBox = null;
+        if (vSamples.length && typeof vSamples[0].ptsUs === "number") {
+          var offsets = [], minOff = Infinity, hasOffset = false;
+          for (i = 0; i < vSamples.length; i++) {
+            var ptsUnits = Math.round(vSamples[i].ptsUs * fps / 1000);
+            var off = ptsUnits - i * vDelta;
+            offsets.push(off);
+            if (off !== 0) hasOffset = true;
+            if (off < minOff) minOff = off;
+          }
+          if (hasOffset) {
+            var signed = minOff < 0;
+            var entries = [];
+            var runOff = signed ? offsets[0] : offsets[0] - minOff, runCount = 1;
+            for (i = 1; i < offsets.length; i++) {
+              var o = signed ? offsets[i] : offsets[i] - minOff;
+              if (o === runOff) runCount++;
+              else { entries.push(runCount, runOff); runOff = o; runCount = 1; }
+            }
+            entries.push(runCount, runOff);
+            cttsBox = fullBox("ctts", signed ? 1 : 0, 0,
+              [packU32(entries.length / 2)].concat(
+                entries.reduce(function (acc, v, idx) {
+                  if (idx % 2 === 0) acc.push(packU32(v, entries[idx + 1]));
+                  return acc;
+                }, [])));
+            if (!signed && minOff > 0) {
+              edtsBox = box("edts", fullBox("elst", 0, 0, [
+                packU32(1, movieDuration, minOff), packU16(1, 0)
+              ]));
+            }
+          }
+        }
+        var vStblParts = [
+          fullBox("stsd", 0, 0, [packU32(1), avc1Entry]),
+          stts(vSamples.length, vDelta)
+        ];
+        if (cttsBox) vStblParts.push(cttsBox);
+        vStblParts.push(
+          fullBox("stss", 0, 0, stssParts),
+          stsc(vSamples.length),
+          stsz(vSamples),
+          chunkOffsetBox(vChunkOffset)
+        );
+        var vStbl = box("stbl", vStblParts);
+        var vTrakParts = [tkhd(1, false)];
+        if (edtsBox) vTrakParts.push(edtsBox);
+        var vTrak = box("trak", vTrakParts.concat([
+          box("mdia", [
+            mdhd(vTimescale, vDuration),
+            hdlr("vide", "VideoHandler"),
+            box("minf", [
+              fullBox("vmhd", 0, 1, [packU16(0, 0, 0, 0)]),
+              dinf(),
+              vStbl
+            ])
+          ])
+        ]));
+
+        // 音声トラック
+        var bitrate = opts.audioBitrate || 192000;
+        var bufferSize = Math.min(0xffffff, Math.max(1024, Math.round(bitrate / 8)));
+        var esds = fullBox("esds", 0, 0, [
+          descriptor(0x03, [
+            packU16(2), packU8(0),
+            descriptor(0x04, [
+              packU8(0x40, 0x15,
+                (bufferSize >> 16) & 0xff, (bufferSize >> 8) & 0xff, bufferSize & 0xff),
+              packU32(bitrate, bitrate)
+            ]),
+            descriptor(0x05, opts.asc),
+            descriptor(0x06, packU8(0x02))
+          ])
+        ]);
+        var mp4aEntry = box("mp4a", [
+          packU8(0, 0, 0, 0, 0, 0), packU16(1),
+          packU32(0, 0),
+          packU16(channels, 16, 0, 0),
+          packU32(sampleRate * 65536),
+          esds
+        ]);
+        var aStbl = box("stbl", [
+          fullBox("stsd", 0, 0, [packU32(1), mp4aEntry]),
+          stts(aSamples.length, 1024),
+          stsc(aSamples.length),
+          stsz(aSamples),
+          chunkOffsetBox(aChunkOffset)
+        ]);
+        var aTrak = box("trak", [
+          tkhd(2, true),
+          box("mdia", [
+            mdhd(sampleRate, aDuration),
+            hdlr("soun", "SoundHandler"),
+            box("minf", [
+              fullBox("smhd", 0, 0, [packU16(0, 0)]),
+              dinf(),
+              aStbl
+            ])
+          ])
+        ]);
+
+        var mvhd = fullBox("mvhd", 0, 0, [
+          packU32(now, now, 1000, movieDuration),
+          packU32(0x00010000), packU16(0x0100, 0),
+          packU32(0, 0),
+          identityMatrix(),
+          packU32(0, 0, 0, 0, 0, 0),
+          packU32(3)
+        ]);
+        var moov = box("moov", [mvhd, vTrak, aTrak]);
+
+        var mdatHeader;
+        if (mdatHeaderLen === 16) {
+          mdatHeader = concatBytes([packU32(1), asciiBytes("mdat"), packU64(mdatPayload + 16)]);
+        } else {
+          mdatHeader = concatBytes([packU32(mdatPayload + 8), asciiBytes("mdat")]);
+        }
+        var parts = [ftyp, mdatHeader];
+        for (i = 0; i < vSamples.length; i++) parts.push(vSamples[i].data);
+        for (i = 0; i < aSamples.length; i++) parts.push(aSamples[i].data);
+        parts.push(moov);
+        return new Blob(parts, { type: "video/mp4" });
+      }
+
+      // AudioSpecificConfig（AAC LC）の組み立て（description が無い場合用）
+      function buildAsc(sampleRate, channels) {
+        var rates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050,
+                     16000, 12000, 11025, 8000, 7350];
+        var idx = rates.indexOf(sampleRate);
+        if (idx < 0) idx = 4;
+        var bits = (2 << 11) | (idx << 7) | (channels << 3);
+        return new Uint8Array([(bits >> 8) & 0xff, bits & 0xff]);
+      }
+
+      /* ---------- ZIP（無圧縮、自前） ---------- */
+      var crcTable = null;
+      function crc32(buf) {
+        if (!crcTable) {
+          crcTable = new Int32Array(256);
+          for (var n = 0; n < 256; n++) {
+            var c = n;
+            for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+            crcTable[n] = c;
+          }
+        }
+        var crc = -1;
+        for (var i = 0; i < buf.length; i++) {
+          crc = (crc >>> 8) ^ crcTable[(crc ^ buf[i]) & 0xff];
+        }
+        return (crc ^ -1) >>> 0;
+      }
+      // entries: [{name, blob}] → Promise<Blob>
+      function makeZipBlob(entries) {
+        var d = new Date();
+        var dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
+        var dosDate = ((Math.max(0, d.getFullYear() - 1980)) << 9) |
+                      ((d.getMonth() + 1) << 5) | d.getDate();
+        var enc = new TextEncoder();
+        var parts = [], central = [], offset = 0;
+        var chain = Promise.resolve();
+        entries.forEach(function (entry) {
+          chain = chain.then(function () {
+            return entry.blob.arrayBuffer().then(function (ab) {
+              var crc = crc32(new Uint8Array(ab));
+              var nameBytes = enc.encode(entry.name);
+              var size = entry.blob.size;
+              var local = new Uint8Array(30), l = new DataView(local.buffer);
+              l.setUint32(0, 0x04034b50, true);
+              l.setUint16(4, 20, true);
+              l.setUint16(6, 0x0800, true); // UTF-8
+              l.setUint16(8, 0, true);      // store
+              l.setUint16(10, dosTime, true);
+              l.setUint16(12, dosDate, true);
+              l.setUint32(14, crc, true);
+              l.setUint32(18, size, true);
+              l.setUint32(22, size, true);
+              l.setUint16(26, nameBytes.length, true);
+              l.setUint16(28, 0, true);
+              parts.push(local, nameBytes, entry.blob);
+
+              var cen = new Uint8Array(46), c = new DataView(cen.buffer);
+              c.setUint32(0, 0x02014b50, true);
+              c.setUint16(4, 20, true);
+              c.setUint16(6, 20, true);
+              c.setUint16(8, 0x0800, true);
+              c.setUint16(10, 0, true);
+              c.setUint16(12, dosTime, true);
+              c.setUint16(14, dosDate, true);
+              c.setUint32(16, crc, true);
+              c.setUint32(20, size, true);
+              c.setUint32(24, size, true);
+              c.setUint16(28, nameBytes.length, true);
+              c.setUint32(42, offset, true);
+              central.push(cen, nameBytes);
+
+              offset += 30 + nameBytes.length + size;
+            });
+          });
+        });
+        return chain.then(function () {
+          var centralSize = 0;
+          central.forEach(function (p) { centralSize += p.length; });
+          var end = new Uint8Array(22), e = new DataView(end.buffer);
+          e.setUint32(0, 0x06054b50, true);
+          e.setUint16(8, entries.length, true);
+          e.setUint16(10, entries.length, true);
+          e.setUint32(12, centralSize, true);
+          e.setUint32(16, offset, true);
+          return new Blob(parts.concat(central, [end]), { type: "application/zip" });
+        });
+      }
+      /* PURE-MUXER-END */
+
+      /* ---------- 描画 ---------- */
+      function outputSizeFor(job) {
+        if (preset.value === "natural" && job) {
+          return { w: even(job.image.w), h: even(job.image.h) };
+        }
+        return { w: even(outW.value), h: even(outH.value) };
+      }
+      function drawBitmap(bitmap, iw, ih) {
+        var w = canvas.width, h = canvas.height;
+        ctx.fillStyle = bgColor.value;
+        ctx.fillRect(0, 0, w, h);
+        if (!bitmap) {
+          ctx.fillStyle = "#888";
+          ctx.font = Math.max(20, Math.round(Math.min(w, h) / 18)) + "px sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("静止画を選択", w / 2, h / 2);
+          return;
+        }
+        var scale = fitSel.value === "cover"
+          ? Math.max(w / iw, h / ih)
+          : Math.min(w / iw, h / ih);
+        var dw = iw * scale, dh = ih * scale;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(bitmap, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      }
+      function setCanvasSize(w, h) {
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w; canvas.height = h;
+        }
+      }
+      function selectedJob() {
+        for (var i = 0; i < jobs.length; i++) if (jobs[i].id === selectedId) return jobs[i];
+        return null;
+      }
+      function drawPreview() {
+        if (processing) return;
+        var job = selectedJob();
+        var size = outputSizeFor(job);
+        if (preset.value === "natural" && job) { outW.value = size.w; outH.value = size.h; }
+        setCanvasSize(size.w, size.h);
+        if (job && selectedBitmap && selectedBitmapFor === job.id) {
+          drawBitmap(selectedBitmap, job.image.w, job.image.h);
+        } else {
+          drawBitmap(null, 0, 0);
+        }
+      }
+
+      /* ---------- ファイル読み込み ---------- */
+      function decodeImageFile(file) {
+        var viaImg = function () {
+          return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function () {
+              URL.revokeObjectURL(url);
+              resolve({ bitmap: img, w: img.naturalWidth, h: img.naturalHeight });
+            };
+            img.onerror = function () {
+              URL.revokeObjectURL(url);
+              reject(new Error("画像を読み込めません: " + file.name));
+            };
+            img.src = url;
+          });
+        };
+        if (window.createImageBitmap) {
+          var p;
+          try { p = createImageBitmap(file, { imageOrientation: "from-image" }); }
+          catch (e) { p = createImageBitmap(file); }
+          return p.then(function (bmp) {
+            return { bitmap: bmp, w: bmp.width, h: bmp.height };
+          }, viaImg);
+        }
+        return viaImg();
+      }
+      function audioDurationOf(file) {
+        return new Promise(function (resolve) {
+          var url = URL.createObjectURL(file);
+          var a = document.createElement("audio");
+          var done = false;
+          var finish = function (v) {
+            if (done) return;
+            done = true;
+            URL.revokeObjectURL(url);
+            resolve(v);
+          };
+          a.preload = "metadata";
+          a.onloadedmetadata = function () {
+            finish(isFinite(a.duration) ? a.duration : 0);
+          };
+          a.onerror = function () { finish(0); };
+          setTimeout(function () { finish(0); }, 5000);
+          a.src = url;
+        });
+      }
+      function classify(file) {
+        if (file.type.indexOf("image/") === 0) return "image";
+        if (file.type.indexOf("audio/") === 0) return "audio";
+        var ext = (file.name.split(".").pop() || "").toLowerCase();
+        if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "heic", "heif"].indexOf(ext) >= 0) return "image";
+        if (["wav", "mp3", "m4a", "aac", "ogg", "oga", "flac", "opus", "aif", "aiff"].indexOf(ext) >= 0) return "audio";
+        return null;
+      }
+
+      function addFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length) return;
+        showError("");
+        var images = [], audios = [], unknown = [];
+        files.forEach(function (f) {
+          var kind = classify(f);
+          if (kind === "image") images.push(f);
+          else if (kind === "audio") audios.push(f);
+          else unknown.push(f.name);
+        });
+        if (unknown.length) showError("対応外のファイル: " + unknown.join(", "));
+
+        var chain = Promise.resolve();
+        images.forEach(function (f) {
+          chain = chain.then(function () {
+            return decodeImageFile(f).then(function (r) {
+              if (r.bitmap && r.bitmap.close) r.bitmap.close();
+              pendingImages.push({
+                file: f, name: f.name, w: r.w, h: r.h,
+                thumbUrl: URL.createObjectURL(f)
+              });
+            }, function (err) { showError(err.message); });
+          });
+        });
+        audios.forEach(function (f) {
+          chain = chain.then(function () {
+            return audioDurationOf(f).then(function (dur) {
+              pendingAudios.push({ file: f, name: f.name, duration: dur });
+            });
+          });
+        });
+        chain.then(function () {
+          pairUp();
+          renderQueue();
+          updateButtons();
+        });
+      }
+
+      function pairUp() {
+        var firstAdded = null, addedCount = 0;
+        while (pendingImages.length && pendingAudios.length) {
+          var job = {
+            id: nextId++,
+            image: pendingImages.shift(),
+            audio: pendingAudios.shift(),
+            status: "pending", progress: 0,
+            blob: null, blobUrl: null, filename: "", label: "", route: "", error: "",
+            _statusEl: null
+          };
+          jobs.push(job);
+          if (!firstAdded) firstAdded = job;
+          addedCount++;
+        }
+        if (firstAdded && !processing && (!selectedJob() || addedCount === 1)) {
+          selectJob(firstAdded.id);
+        }
+      }
+
+      /* ---------- キュー表示 ---------- */
+      function jobStatusText(job) {
+        if (job.status === "pending") return "待機";
+        if (job.status === "running") {
+          return "書き出し中 " + Math.round(job.progress * 100) + "%" +
+                 (job.route ? "（" + job.route + "）" : "");
+        }
+        if (job.status === "done") {
+          return "完了 " + job.filename + "（" + fmtSize(job.blob.size) +
+                 " / " + job.label + " / " + job.route + "）";
+        }
+        if (job.status === "failed") return "失敗: " + job.error;
+        return "";
+      }
+      function renderQueue() {
+        queuePanel.className = "panel queue-panel" + (jobs.length ? " on" : "");
+        queueList.innerHTML = "";
+        jobs.forEach(function (job, idx) {
+          var li = document.createElement("li");
+          if (job.id === selectedId) li.className = "selected";
+          li.addEventListener("click", function () {
+            if (!processing) selectJob(job.id);
+          });
+
+          var img = document.createElement("img");
+          img.className = "thumb";
+          img.src = job.image.thumbUrl;
+          img.alt = "";
+          li.appendChild(img);
+
+          var main = document.createElement("div");
+          main.className = "qmain";
+          var names = document.createElement("div");
+          names.className = "qnames";
+          names.textContent = (idx + 1) + ". " + job.image.name +
+            "（" + job.image.w + "×" + job.image.h + "）";
+          var sep = document.createElement("span");
+          sep.className = "sep";
+          sep.textContent = " ＋ ";
+          names.appendChild(sep);
+          names.appendChild(document.createTextNode(
+            job.audio.name + (job.audio.duration ? "（" + fmtTime(job.audio.duration) + "）" : "")));
+          names.title = job.image.name + " ＋ " + job.audio.name;
+          var status = document.createElement("div");
+          status.className = "qstatus" + (job.status === "failed" ? " failed" : "");
+          status.textContent = jobStatusText(job);
+          job._statusEl = status;
+          main.appendChild(names);
+          main.appendChild(status);
+          li.appendChild(main);
+
+          var actions = document.createElement("div");
+          actions.className = "qactions";
+          if (job.status === "done" && job.blobUrl) {
+            var a = document.createElement("a");
+            a.className = "dl";
+            a.href = job.blobUrl;
+            a.setAttribute("download", job.filename);
+            a.textContent = "ダウンロード";
+            a.addEventListener("click", function (e) { e.stopPropagation(); });
+            actions.appendChild(a);
+          }
+          var rm = document.createElement("button");
+          rm.className = "small";
+          rm.textContent = "×";
+          rm.setAttribute("aria-label", "削除");
+          rm.disabled = processing;
+          rm.addEventListener("click", function (e) {
+            e.stopPropagation();
+            removeJob(job.id);
+          });
+          actions.appendChild(rm);
+          li.appendChild(actions);
+          queueList.appendChild(li);
+        });
+
+        if (pendingImages.length || pendingAudios.length) {
+          pendingBar.className = "pending-bar on";
+          pendingText.textContent = "対応待ち: 静止画 " + pendingImages.length +
+            " / 音源 " + pendingAudios.length;
+        } else {
+          pendingBar.className = "pending-bar";
+        }
+      }
+      function updateJobStatus(job) {
+        if (job._statusEl) {
+          job._statusEl.textContent = jobStatusText(job);
+          job._statusEl.className = "qstatus" + (job.status === "failed" ? " failed" : "");
+        }
+      }
+      function updateOverall() {
+        var total = jobs.length;
+        var done = jobs.filter(function (j) { return j.status === "done"; }).length;
+        var running = null;
+        jobs.forEach(function (j) { if (j.status === "running") running = j; });
+        var frac = total ? (done + (running ? running.progress : 0)) / total : 0;
+        progressBar.style.width = (frac * 100) + "%";
+        progressText.textContent = done + " / " + total + "件" +
+          (running ? "（書き出し中 " + Math.round(running.progress * 100) + "%）" : "");
+      }
+      function updateButtons() {
+        var hasTarget = jobs.some(function (j) {
+          return j.status === "pending" || j.status === "failed";
+        });
+        var hasDone = jobs.some(function (j) { return j.status === "done"; });
+        recordBtn.disabled = processing || !hasTarget ||
+          (fastSupported === false && !picked);
+        zipBtn.disabled = zipping || !hasDone;
+        clearBtn.disabled = processing ||
+          (!jobs.length && !pendingImages.length && !pendingAudios.length);
+      }
+
+      function selectJob(id) {
+        selectedId = id;
+        var job = selectedJob();
+        renderQueue();
+        if (!job) {
+          if (selectedBitmap && selectedBitmap.close) selectedBitmap.close();
+          selectedBitmap = null; selectedBitmapFor = null;
+          audioPreview.style.display = "none";
+          resultPanel.className = "panel result";
+          drawPreview();
+          return;
+        }
+        if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+        audioPreviewUrl = URL.createObjectURL(job.audio.file);
+        audioPreview.src = audioPreviewUrl;
+        audioPreview.style.display = "";
+        if (job.status === "done" && job.blobUrl) {
+          resultVideo.src = job.blobUrl;
+          resultMeta.textContent = job.filename + "（" + fmtSize(job.blob.size) +
+            " / " + job.label + "）";
+          downloadBtn.href = job.blobUrl;
+          downloadBtn.setAttribute("download", job.filename);
+          resultPanel.className = "panel result on";
+        } else {
+          resultPanel.className = "panel result";
+        }
+        if (selectedBitmapFor !== job.id) {
+          decodeImageFile(job.image.file).then(function (r) {
+            if (selectedId !== job.id) {
+              if (r.bitmap && r.bitmap.close) r.bitmap.close();
+              return;
+            }
+            if (selectedBitmap && selectedBitmap.close) selectedBitmap.close();
+            selectedBitmap = r.bitmap;
+            selectedBitmapFor = job.id;
+            drawPreview();
+          }, function () { /* プレビュー不可でも続行 */ });
+        }
+        drawPreview();
+      }
+
+      function removeJob(id) {
+        var idx = -1;
+        jobs.forEach(function (j, i) { if (j.id === id) idx = i; });
+        if (idx < 0) return;
+        var job = jobs[idx];
+        URL.revokeObjectURL(job.image.thumbUrl);
+        if (job.blobUrl) URL.revokeObjectURL(job.blobUrl);
+        jobs.splice(idx, 1);
+        if (selectedId === id) {
+          selectedId = null;
+          if (selectedBitmap && selectedBitmap.close) selectedBitmap.close();
+          selectedBitmap = null; selectedBitmapFor = null;
+          if (jobs.length) selectJob(jobs[Math.min(idx, jobs.length - 1)].id);
+          else selectJob(null);
+        }
+        renderQueue();
+        updateButtons();
+      }
+
+      /* ---------- 入力 ---------- */
+      imageInput.addEventListener("change", function () {
+        addFiles(imageInput.files);
+        imageInput.value = "";
+      });
+      audioInput.addEventListener("change", function () {
+        addFiles(audioInput.files);
+        audioInput.value = "";
+      });
+      function wireDrop(el) {
+        ["dragenter", "dragover"].forEach(function (ev) {
+          el.addEventListener(ev, function (e) { e.preventDefault(); el.classList.add("over"); });
+        });
+        ["dragleave", "drop"].forEach(function (ev) {
+          el.addEventListener(ev, function (e) { e.preventDefault(); el.classList.remove("over"); });
+        });
+        el.addEventListener("drop", function (e) {
+          e.stopPropagation();
+          if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+        });
+      }
+      wireDrop($("imageDrop"));
+      wireDrop($("audioDrop"));
+      document.addEventListener("dragover", function (e) { e.preventDefault(); });
+      document.addEventListener("drop", function (e) {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+      });
+
+      $("pendingClearBtn").addEventListener("click", function () {
+        pendingImages.forEach(function (p) { URL.revokeObjectURL(p.thumbUrl); });
+        pendingImages = []; pendingAudios = [];
+        renderQueue(); updateButtons();
+      });
+      clearBtn.addEventListener("click", function () {
+        if (processing) return;
+        jobs.forEach(function (j) {
+          URL.revokeObjectURL(j.image.thumbUrl);
+          if (j.blobUrl) URL.revokeObjectURL(j.blobUrl);
+        });
+        pendingImages.forEach(function (p) { URL.revokeObjectURL(p.thumbUrl); });
+        jobs = []; pendingImages = []; pendingAudios = [];
+        selectedId = null;
+        if (selectedBitmap && selectedBitmap.close) selectedBitmap.close();
+        selectedBitmap = null; selectedBitmapFor = null;
+        audioPreview.style.display = "none";
+        resultPanel.className = "panel result";
+        progressWrap.className = "progress-wrap";
+        renderQueue(); updateButtons(); drawPreview();
+      });
+
+      preset.addEventListener("change", function () {
+        if (preset.value !== "natural" && preset.value !== "custom") {
+          var parts = preset.value.split("x");
+          outW.value = even(Number(parts[0]));
+          outH.value = even(Number(parts[1]));
+        }
+        drawPreview();
+      });
+      function onWH() {
+        preset.value = "custom";
+        outW.value = even(outW.value);
+        outH.value = even(outH.value);
+        drawPreview();
+      }
+      outW.addEventListener("change", onWH);
+      outH.addEventListener("change", onWH);
+      fitSel.addEventListener("change", drawPreview);
+      bgColor.addEventListener("input", drawPreview);
+
+      /* ---------- 高速書き出し（WebCodecs） ---------- */
+      function chooseVideoConfig(w, h, fps, bitrate) {
+        var codecs = ["avc1.640034", "avc1.640033", "avc1.640032", "avc1.64002a",
+                      "avc1.640028", "avc1.64001f", "avc1.42001f"];
+        var accels = ["prefer-hardware", "no-preference"];
+        var chain = Promise.resolve(null);
+        accels.forEach(function (accel) {
+          codecs.forEach(function (codec) {
+            chain = chain.then(function (found) {
+              if (found) return found;
+              var cfg = {
+                codec: codec, width: w, height: h,
+                bitrate: bitrate, framerate: fps,
+                bitrateMode: "variable",
+                hardwareAcceleration: accel,
+                avc: { format: "avc" }
+              };
+              return VideoEncoder.isConfigSupported(cfg).then(function (r) {
+                return (r && r.supported) ? cfg : null;
+              }, function () { return null; });
+            });
+          });
+        });
+        return chain;
+      }
+      function resampleBuffer(buffer, sampleRate) {
+        var channels = Math.min(2, buffer.numberOfChannels);
+        var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        var offline = new OC(channels, Math.ceil(buffer.duration * sampleRate), sampleRate);
+        var src = offline.createBufferSource();
+        src.buffer = buffer;
+        src.connect(offline.destination);
+        src.start(0);
+        return offline.startRendering();
+      }
+      function channelData(buffer) {
+        // 1ch→そのまま / 2ch→そのまま / 多ch→ステレオへ簡易ミックス
+        var n = buffer.numberOfChannels;
+        if (n === 1) return [buffer.getChannelData(0)];
+        if (n === 2) return [buffer.getChannelData(0), buffer.getChannelData(1)];
+        var len = buffer.length;
+        var left = new Float32Array(len), right = new Float32Array(len);
+        var ch0 = buffer.getChannelData(0), ch1 = buffer.getChannelData(1);
+        var center = n > 2 ? buffer.getChannelData(2) : null;
+        for (var i = 0; i < len; i++) {
+          var c = center ? center[i] * 0.7071 : 0;
+          left[i] = ch0[i] + c;
+          right[i] = ch1[i] + c;
+        }
+        return [left, right];
+      }
+
+      function encodeFast(job, buffer, size, fps, audioBitrate, onProgress) {
+        if (!hasWebCodecs()) {
+          var e = new Error("WebCodecs 非対応");
+          e.unsupported = true;
+          return Promise.reject(e);
+        }
+        var videoBitrate = Math.round(size.w * size.h * fps * 0.06);
+        videoBitrate = Math.max(400000, Math.min(16000000, videoBitrate));
+
+        return chooseVideoConfig(size.w, size.h, fps, videoBitrate).then(function (vCfg) {
+          if (!vCfg) {
+            var e = new Error("このサイズのH.264エンコードに非対応");
+            e.unsupported = true;
+            throw e;
+          }
+          var channels = Math.min(2, buffer.numberOfChannels);
+          var aCfg = {
+            codec: "mp4a.40.2", sampleRate: buffer.sampleRate,
+            numberOfChannels: channels, bitrate: audioBitrate
+          };
+          return AudioEncoder.isConfigSupported(aCfg).then(function (r) {
+            if (r && r.supported) return { vCfg: vCfg, aCfg: aCfg, buffer: buffer };
+            // サンプルレートがAAC非対応なら48kHzへリサンプルして再試行
+            return resampleBuffer(buffer, 48000).then(function (buf2) {
+              var aCfg2 = {
+                codec: "mp4a.40.2", sampleRate: 48000,
+                numberOfChannels: Math.min(2, buf2.numberOfChannels),
+                bitrate: audioBitrate
+              };
+              return AudioEncoder.isConfigSupported(aCfg2).then(function (r2) {
+                if (r2 && r2.supported) return { vCfg: vCfg, aCfg: aCfg2, buffer: buf2 };
+                var e = new Error("AACエンコードに非対応");
+                e.unsupported = true;
+                throw e;
+              });
+            });
+          });
+        }).then(function (cfgs) {
+          return runFastEncode(job, cfgs.buffer, cfgs.vCfg, cfgs.aCfg,
+                               size, fps, audioBitrate, onProgress);
+        });
+      }
+
+      function runFastEncode(job, buffer, vCfg, aCfg, size, fps, audioBitrate, onProgress) {
+        var vSamples = [], aSamples = [];
+        var avcC = null, asc = null;
+        var encodeError = null;
+
+        var vEnc = new VideoEncoder({
+          output: function (chunk, meta) {
+            var data = new Uint8Array(chunk.byteLength);
+            chunk.copyTo(data);
+            vSamples.push({ data: data, key: chunk.type === "key", ptsUs: chunk.timestamp });
+            if (!avcC && meta && meta.decoderConfig && meta.decoderConfig.description) {
+              avcC = new Uint8Array(meta.decoderConfig.description);
+            }
+          },
+          error: function (e) { encodeError = encodeError || e; }
+        });
+        var aEnc = new AudioEncoder({
+          output: function (chunk, meta) {
+            var data = new Uint8Array(chunk.byteLength);
+            chunk.copyTo(data);
+            aSamples.push({ data: data });
+            if (!asc && meta && meta.decoderConfig && meta.decoderConfig.description) {
+              asc = new Uint8Array(meta.decoderConfig.description);
+            }
+          },
+          error: function (e) { encodeError = encodeError || e; }
+        });
+
+        function closeEncoders() {
+          try { if (vEnc.state !== "closed") vEnc.close(); } catch (e) {}
+          try { if (aEnc.state !== "closed") aEnc.close(); } catch (e) {}
+        }
+        function checkState() {
+          if (abortRequested) throw abortError();
+          if (encodeError) throw encodeError;
+        }
+
+        var totalFrames = Math.max(1, Math.ceil(buffer.duration * fps));
+        var keyInterval = fps * 10;
+        var lastReport = 0;
+        function report(p) {
+          var now = Date.now();
+          if (now - lastReport > 100 || p >= 1) {
+            lastReport = now;
+            onProgress(p);
+          }
+        }
+
+        vEnc.configure(vCfg);
+        aEnc.configure(aCfg);
+
+        var chain = Promise.resolve();
+        // 映像: 同一フレームをfps間隔で投入
+        chain = chain.then(function () {
+          var i = 0;
+          function step() {
+            checkState();
+            if (i >= totalFrames) return vEnc.flush();
+            if (vEnc.encodeQueueSize > 24) {
+              return sleep(5).then(step);
+            }
+            var frame = new VideoFrame(canvas, {
+              timestamp: Math.round(i * 1000000 / fps),
+              duration: Math.round(1000000 / fps)
+            });
+            vEnc.encode(frame, { keyFrame: i % keyInterval === 0 });
+            frame.close();
+            i++;
+            report((i / totalFrames) * 0.8);
+            // UIを固めないよう定期的に譲る
+            if (i % 60 === 0) return sleep(0).then(step);
+            return step();
+          }
+          return step();
+        });
+        // 音声: PCMをAACへ
+        chain = chain.then(function () {
+          checkState();
+          var planes = channelData(buffer);
+          var channels = planes.length;
+          var total = buffer.length;
+          var chunkFrames = 4096;
+          var start = 0;
+          function step() {
+            checkState();
+            if (start >= total) return aEnc.flush();
+            if (aEnc.encodeQueueSize > 24) return sleep(5).then(step);
+            var frames = Math.min(chunkFrames, total - start);
+            var data = new Float32Array(frames * channels);
+            for (var c = 0; c < channels; c++) {
+              data.set(planes[c].subarray(start, start + frames), c * frames);
+            }
+            var ad = new AudioData({
+              format: "f32-planar",
+              sampleRate: buffer.sampleRate,
+              numberOfFrames: frames,
+              numberOfChannels: channels,
+              timestamp: Math.round(start * 1000000 / buffer.sampleRate),
+              data: data
+            });
+            aEnc.encode(ad);
+            ad.close();
+            start += frames;
+            report(0.8 + (start / total) * 0.2);
+            if ((start / chunkFrames) % 60 === 0) return sleep(0).then(step);
+            return step();
+          }
+          return step();
+        });
+
+        return chain.then(function () {
+          checkState();
+          closeEncoders();
+          if (!vSamples.length || !aSamples.length) {
+            throw new Error("エンコード結果が空です");
+          }
+          if (!avcC) throw new Error("avcC を取得できませんでした");
+          if (!asc) asc = buildAsc(buffer.sampleRate, aCfg.numberOfChannels);
+          var blob = muxMp4({
+            width: size.w, height: size.h, fps: fps,
+            videoSamples: vSamples, audioSamples: aSamples,
+            sampleRate: buffer.sampleRate,
+            channels: aCfg.numberOfChannels,
+            avcC: avcC, asc: asc, audioBitrate: audioBitrate
+          });
+          report(1);
+          return { blob: blob, ext: "mp4", label: "MP4（H.264/AAC）", route: "高速" };
+        }, function (err) {
+          closeEncoders();
+          throw err;
+        });
+      }
+
+      /* ---------- 実時間書き出し（MediaRecorder） ---------- */
+      function encodeRealtime(job, buffer, size, fps, audioBitrate, onProgress) {
+        return new Promise(function (resolve, reject) {
+          if (!picked) { reject(new Error("このブラウザは動画書き出しに非対応です")); return; }
+          if (!canvas.captureStream) {
+            reject(new Error("このブラウザは canvas の録画に非対応です"));
+            return;
+          }
+          var total = buffer.duration;
+          var canvasStream = canvas.captureStream(fps);
+          var audioDest = audioCtx.createMediaStreamDestination();
+          var source = audioCtx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(audioDest);
+
+          var stream = new MediaStream();
+          canvasStream.getVideoTracks().forEach(function (t) { stream.addTrack(t); });
+          audioDest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+
+          var videoBps = Math.round(size.w * size.h * fps * 0.08);
+          videoBps = Math.max(1000000, Math.min(16000000, videoBps));
+          var recorder;
+          try {
+            recorder = new MediaRecorder(stream, {
+              mimeType: picked.mime,
+              videoBitsPerSecond: videoBps,
+              audioBitsPerSecond: audioBitrate
+            });
+          } catch (e) {
+            recorder = new MediaRecorder(stream, { mimeType: picked.mime });
+          }
+
+          var chunks = [];
+          recorder.ondataavailable = function (e) {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+          };
+
+          var startedAt = 0, finished = false, discard = false;
+          var redrawTimer = null, progressTimer = null, safetyTimer = null;
+
+          function cleanup() {
+            if (redrawTimer) clearInterval(redrawTimer);
+            if (progressTimer) clearInterval(progressTimer);
+            if (safetyTimer) clearTimeout(safetyTimer);
+            stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+            stopCurrent = null;
+          }
+          function finish() {
+            if (finished) return;
+            finished = true;
+            try { source.stop(); } catch (e) {}
+            setTimeout(function () {
+              if (recorder.state !== "inactive") recorder.stop();
+            }, 250);
+          }
+          stopCurrent = function () { discard = true; finish(); };
+          source.onended = finish;
+
+          recorder.onstop = function () {
+            cleanup();
+            if (discard) { reject(abortError()); return; }
+            var type = recorder.mimeType || picked.mime;
+            var blob = new Blob(chunks, { type: type });
+            onProgress(1);
+            resolve({ blob: blob, ext: picked.ext, label: picked.label, route: "実時間" });
+          };
+          recorder.onerror = function (e) {
+            cleanup();
+            reject(new Error("録画エラー: " +
+              (e && e.error && e.error.message ? e.error.message : "不明")));
+          };
+
+          redrawTimer = setInterval(function () {
+            drawBitmap(job._bitmap, job.image.w, job.image.h);
+          }, Math.round(1000 / Math.min(fps, 30)));
+          progressTimer = setInterval(function () {
+            var elapsed = Math.min(total, Math.max(0, audioCtx.currentTime - startedAt));
+            onProgress(total > 0 ? elapsed / total : 0);
+          }, 100);
+          safetyTimer = setTimeout(finish, (total + 3) * 1000);
+
+          recorder.start(250);
+          startedAt = audioCtx.currentTime + 0.05;
+          source.start(startedAt);
+        });
+      }
+
+      /* ---------- 一括書き出し ---------- */
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) throw new Error("Web Audio 非対応");
+          audioCtx = new AC();
+        }
+        return audioCtx.resume();
+      }
+      function decodeAudioFile(file) {
+        var readBuf = file.arrayBuffer
+          ? file.arrayBuffer()
+          : new Promise(function (resolve, reject) {
+              var r = new FileReader();
+              r.onload = function () { resolve(r.result); };
+              r.onerror = function () { reject(r.error); };
+              r.readAsArrayBuffer(file);
+            });
+        return readBuf.then(function (buf) { return audioCtx.decodeAudioData(buf); });
+      }
+
+      function processJob(job) {
+        job.status = "running";
+        job.progress = 0;
+        job.error = "";
+        job.route = "";
+        renderQueue();
+        updateOverall();
+
+        var size = outputSizeFor(job);
+        var fps = Number(fpsSel.value) || 30;
+        var audioBitrate = Number(bitrateSel.value);
+        var bitmap = null;
+
+        function onProgress(p) {
+          job.progress = Math.max(0, Math.min(1, p));
+          updateJobStatus(job);
+          updateOverall();
+        }
+
+        return decodeImageFile(job.image.file).then(function (r) {
+          bitmap = r.bitmap;
+          job._bitmap = bitmap;
+          setCanvasSize(size.w, size.h);
+          drawBitmap(bitmap, job.image.w, job.image.h);
+          return decodeAudioFile(job.audio.file);
+        }).then(function (buffer) {
+          if (abortRequested) throw abortError();
+          var attemptFast = fastSupported !== false && hasWebCodecs();
+          if (!attemptFast) {
+            job.route = "実時間";
+            updateJobStatus(job);
+            return encodeRealtime(job, buffer, size, fps, audioBitrate, onProgress);
+          }
+          job.route = "高速";
+          updateJobStatus(job);
+          return encodeFast(job, buffer, size, fps, audioBitrate, onProgress)
+            .catch(function (err) {
+              if (err && err.name === "AbortError") throw err;
+              if (!picked) throw err;
+              // 高速経路が使えない場合は実時間にフォールバック
+              job.route = "実時間";
+              job.progress = 0;
+              updateJobStatus(job);
+              drawBitmap(bitmap, job.image.w, job.image.h);
+              return encodeRealtime(job, buffer, size, fps, audioBitrate, onProgress);
+            });
+        }).then(function (result) {
+          if (job.blobUrl) URL.revokeObjectURL(job.blobUrl);
+          job.blob = result.blob;
+          job.blobUrl = URL.createObjectURL(result.blob);
+          job.filename = baseName(job.audio.name) + "." + result.ext;
+          job.label = result.label;
+          job.route = result.route;
+          job.status = "done";
+          job.progress = 1;
+        }).catch(function (err) {
+          if (err && err.name === "AbortError") {
+            job.status = "pending";
+            job.progress = 0;
+            job.route = "";
+          } else {
+            job.status = "failed";
+            job.error = err && err.message ? err.message : String(err);
+          }
+        }).then(function () {
+          if (bitmap && bitmap.close) bitmap.close();
+          job._bitmap = null;
+          renderQueue();
+          updateOverall();
+          updateButtons();
+          if (job.status === "done") selectJob(job.id);
+        });
+      }
+
+      function processAll() {
+        if (processing) return;
+        var hasTarget = jobs.some(function (j) {
+          return j.status === "pending" || j.status === "failed";
+        });
+        if (!hasTarget) return;
+        showError("");
+        processing = true;
+        abortRequested = false;
+        $("settings").disabled = true;
+        recordBtn.style.display = "none";
+        stopBtn.style.display = "";
+        progressWrap.className = "progress-wrap on";
+        renderQueue();
+        updateButtons();
+        updateOverall();
+
+        var wakeLock = null;
+        if (navigator.wakeLock && navigator.wakeLock.request) {
+          navigator.wakeLock.request("screen").then(function (wl) {
+            wakeLock = wl;
+          }, function () {});
+        }
+
+        ensureAudioCtx().then(function () {
+          function next() {
+            if (abortRequested) return Promise.resolve();
+            var job = null;
+            for (var i = 0; i < jobs.length; i++) {
+              if (jobs[i].status === "pending" || jobs[i].status === "failed") {
+                job = jobs[i];
+                break;
+              }
+            }
+            if (!job) return Promise.resolve();
+            return processJob(job).then(next);
+          }
+          return next();
+        }).catch(function (err) {
+          showError("書き出しに失敗しました: " + (err && err.message ? err.message : err));
+        }).then(function () {
+          processing = false;
+          stopCurrent = null;
+          $("settings").disabled = false;
+          recordBtn.style.display = "";
+          stopBtn.style.display = "none";
+          if (wakeLock) { try { wakeLock.release(); } catch (e) {} }
+          renderQueue();
+          updateButtons();
+          updateOverall();
+          drawPreview();
+        });
+      }
+
+      recordBtn.addEventListener("click", processAll);
+      stopBtn.addEventListener("click", function () {
+        abortRequested = true;
+        if (stopCurrent) stopCurrent();
+      });
+
+      /* ---------- ZIP ---------- */
+      zipBtn.addEventListener("click", function () {
+        var done = jobs.filter(function (j) { return j.status === "done" && j.blob; });
+        if (!done.length || zipping) return;
+        showError("");
+        zipping = true;
+        updateButtons();
+        var used = {};
+        var entries = done.map(function (job) {
+          var name = job.filename;
+          if (used[name]) {
+            var base = baseName(name);
+            var ext = name.slice(base.length);
+            var n = 2;
+            while (used[base + "-" + n + ext]) n++;
+            name = base + "-" + n + ext;
+          }
+          used[name] = true;
+          return { name: name, blob: job.blob };
+        });
+        makeZipBlob(entries).then(function (blob) {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "まとめ.zip";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        }).catch(function (err) {
+          showError("ZIP作成に失敗しました: " + (err && err.message ? err.message : err));
+        }).then(function () {
+          zipping = false;
+          updateButtons();
+        });
+      });
+
+      drawPreview();
+      renderQueue();
+      updateButtons();
+      probeFast();
+    </script>
+  </body>
+</html>
